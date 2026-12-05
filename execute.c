@@ -31,9 +31,6 @@ static bool execute_assignment_stmt(struct STMT* cur, struct RAM* memory)
   assert(memory != NULL);
   assert(cur->stmt_type == STMT_ASSIGNMENT);
 
-  // just variables right now, no pointers:
-  assert(!cur->types.assignment->isPtrDeref);
-
   //
   // grab variable name being assigned to:
   //
@@ -76,20 +73,9 @@ static bool execute_assignment_stmt(struct STMT* cur, struct RAM* memory)
   //
   // TODO:
   //
-  // look at "ram.h" and read about the function
-  // ram_write_cell_by_name(). You'll call this
-  // function to write the element_value to 
-  // var_name. You'll also need to declare a 
-  // struct RAM_VALUE locally here to contain the
-  // value to write to memory.
-  //
-  // NOTE that in the program graph, element_value
-  // is defined as a string, e.g. "123" or "3.14"
-  // or "a string" or "True" and so on. Convert
-  // integer literals using atoi() and real literals
-  // using atof(). Booleans are stored as integers,
-  // 0 for False and 1 for True. 
-  //
+  /*
+    We need to add pointers for this sections, which will tie back to unary expressions
+  */
   if(element->element_type == ELEMENT_IDENTIFIER) {
     struct RAM_VALUE* set_value = ram_read_cell_by_name(memory, element->element_value);
     if(set_value == NULL) {
@@ -241,12 +227,24 @@ void execute(struct STMT* program, struct RAM* memory)
       cur = cur->types.pass->next_stmt;
     }
     else if (cur->stmt_type == STMT_FUNCTION_CALL) {
-      result = execute_print_function(cur, memory);
-      if(result)
-        cur = cur->types.function_call->next_stmt;
+      if(strcmp(cur->types.function_call->function_name, "print")) {
+        result = execute_print_function(cur, memory);
+        if(result)
+          cur = cur->types.function_call->next_stmt;
+        else {
+          return;
+        }
+      }
       else {
+        printf( "**SEMANTIC ERROR: unknown function (line %i)\n", cur->line);
         return;
       }
+    }
+    else if (cur->stmt_type == STMT_IF_THEN_ELSE) {
+
+    }
+    else if (cur->stmt_type == STMT_WHILE_LOOP) {
+
     }
   }
 
