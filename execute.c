@@ -140,8 +140,85 @@ static struct RAM_VALUE* execute_unary_expr(struct UNARY_EXPR* expr, struct RAM*
   return result;
 }
 
-static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struct RAM_VALUE* right, int line) {
+static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struct RAM_VALUE* right, int line) 
+{
+  int left_type = left->value_type;
+  int right_type = right->value_type;
+  switch(op) {
+    case OPERATOR_PLUS:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      else if((right_type == RAM_TYPE_BOOLEAN) && (left_type == RAM_TYPE_BOOLEAN))
+        return NULL;
 
+      break;
+    case OPERATOR_MINUS:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      
+      break;
+    case OPERATOR_ASTERISK:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      
+      break;
+    case OPERATOR_POWER:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      
+      break;
+    case OPERATOR_MOD:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      
+      break;
+    case OPERATOR_DIV:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      
+      break;
+    case OPERATOR_EQUAL:
+      
+      break;
+    case OPERATOR_NOT_EQUAL:
+      
+      break;
+    case OPERATOR_LT:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      
+      break;
+    case OPERATOR_LTE:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      
+      break;
+    case OPERATOR_GT:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      
+      break;
+    case OPERATOR_GTE:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      
+      break;
+    case OPERATOR_IS:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      
+      break;
+    case OPERATOR_IN:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      
+      break;
+    case OPERATOR_NO_OP:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      
+      break;
+  }
 }
 
 //returns either just the left (if alone)
@@ -162,8 +239,9 @@ static struct RAM_VALUE* execute_expr(struct EXPR* expr, struct RAM* memory, int
 
   // TODO: switch on expr->operator_type, combine left and right into a new
   // RAM_VALUE, free left and right, and return the new one.
+  struct RAM_VALUE* final_expression = execute_binary_op(expr->operator_type, left, right, line);
   ram_free_value(right);
-  return left;  // placeholder until operators are implemented
+  return final_expression;  // placeholder until operators are implemented
 }
 
 //If null, kill the file early; otherwise keep running until end of python script
