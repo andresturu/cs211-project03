@@ -391,12 +391,19 @@ static bool execute_assignment_stmt(struct STMT* cur, struct RAM* memory)
         return false;
       }
 
-      int inted = atoi(arg->types.s);
-      ram_free_value(arg);
-      while() {
-        
+      char* zero_checker = arg->types.s;
+      int inted = atoi(zero_checker);
+      bool not_zero = false;
+      while(*zero_checker != '\0') {
+        if(*zero_checker != '0') { 
+          not_zero = true;
+          break;
+        }
+        zero_checker++;
       }
-      if((inted == 0) && (param_type != ELEMENT_INT_LITERAL) && (param_type != ELEMENT_REAL_LITERAL)) {
+      ram_free_value(arg);
+
+      if((inted == 0) && not_zero) {
         printf("**SEMANTIC ERROR: conversion failed (line %d)\n", cur->line);
         return false;
       }
@@ -416,9 +423,19 @@ static bool execute_assignment_stmt(struct STMT* cur, struct RAM* memory)
         return false;
       }
 
+      char* zero_checker = arg->types.s;
       double floated = atof(arg->types.s);
+      bool not_zero = false;
+      while(*zero_checker != '\0') {
+        if(*zero_checker != '0' && *zero_checker != '.') {
+          not_zero = true;
+          break;
+        }
+        zero_checker++;
+      }
+
       ram_free_value(arg);
-      if((floated == 0.0) && (param_type != ELEMENT_INT_LITERAL) && (param_type != ELEMENT_REAL_LITERAL)) {
+      if((floated == 0.0) && not_zero) {
         printf("**SEMANTIC ERROR: conversion failed (line %d)\n", cur->line);
         return false;
       }
