@@ -479,15 +479,32 @@ static bool execute_assignment_stmt(struct STMT* cur, struct RAM* memory)
   //walk through rhs
   struct VALUE* rhs = cur->types.assignment->rhs;
   assert(rhs != NULL);
-  assert(rhs->value_type == VALUE_EXPR);
 
-  struct RAM_VALUE* value = execute_expr(rhs->types.expr, memory, cur->line);
-  if (value == NULL)
-    return false;
+  if(rhs->value_type == VALUE_EXPR) {
+    struct RAM_VALUE* value = execute_expr(rhs->types.expr, memory, cur->line);
+    if (value == NULL)
+      return false;
+    ram_write_cell_by_name(memory, *value, var_name);
+    ram_free_value(value);
+    return true;
+  }
+  else if(rhs->value_type == VALUE_FUNCTION_CALL) {
+    char* func_name = rhs->types.function_call->function_name;
 
-  ram_write_cell_by_name(memory, *value, var_name);
-  ram_free_value(value);
-  return true;
+    if(strcmp(func_name, "input") == 0) {
+      scanf();
+    }
+    else if(strcmp(func_name, "int") == 0) {
+      rhs->types.function_call->parameter
+    }
+    else if(strcmp(func_name, "float") == 0) {
+
+    }
+    else {
+      printf("**SEMANTIC ERROR: unknown function (line %d)\n", cur->line);
+      return false;
+    }
+  }
 }
 
 static int execute_while_stmt(struct STMT* cur, struct RAM* memory)
