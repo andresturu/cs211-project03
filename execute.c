@@ -25,6 +25,148 @@
 //
 // Private functions:
 //
+
+/*
+returns a RAM_VALUE* of either a identifier or literal, going back to execute_unary_expr
+as such it either returns a value to store in ram or points to an already existing value
+*/
+static struct RAM_VALUE* execute_element(struct ELEMENT* element, struct RAM* memory, int line)
+{
+  //checks if it's a variable, returning its value
+  if (element->element_type == ELEMENT_IDENTIFIER) {
+    struct RAM_VALUE* value = ram_read_cell_by_name(memory, element->element_value);
+    if (value == NULL) {
+      printf("**SEMANTIC ERROR: name '%s' is not defined (line %d)\n", element->element_value, line);
+    }
+    return value;
+  }
+
+  //gives back ram_value pointer based on the element type, writing the value
+  struct RAM_VALUE* result = malloc(sizeof(struct RAM_VALUE));
+  switch (element->element_type) {
+    case ELEMENT_INT_LITERAL:
+      result->value_type = RAM_TYPE_INT;
+      result->types.i = atoi(element->element_value);
+      break;
+    case ELEMENT_REAL_LITERAL:
+      result->value_type = RAM_TYPE_REAL;
+      result->types.d = atof(element->element_value);
+      break;
+    case ELEMENT_STR_LITERAL:
+      result->value_type = RAM_TYPE_STR;
+      result->types.s = strdup(element->element_value);  //creates a copy so doesn't point into the graph
+      break;
+    case ELEMENT_TRUE:
+      result->value_type = RAM_TYPE_BOOLEAN;
+      result->types.i = 1;
+      break;
+    case ELEMENT_FALSE:
+      result->value_type = RAM_TYPE_BOOLEAN;
+      result->types.i = 0;
+      break;
+    case ELEMENT_NONE:
+      result->value_type = RAM_TYPE_NONE;
+      result->types.i = 0;
+      break;
+  }
+  return result;
+}
+
+/*
+chooses which unary it is, writing in memory if not address/pointer (&/*) or giving the 
+proper ram address and pointer_type if otherwise
+*/
+static struct RAM_VALUE* execute_unary_expr(struct UNARY_EXPR* expr, struct RAM* memory, int line)
+{
+  struct ELEMENT* element = expr->element;
+  struct RAM_VALUE* result = NULL;
+
+  switch (expr->expr_type) {
+    case UNARY_ELEMENT:
+    case UNARY_PLUS:
+      return execute_element(element, memory, line);
+    case UNARY_MINUS:
+      result = execute_element(element, memory, line);
+      if (result == NULL)
+        return NULL;
+      if (result->value_type == RAM_TYPE_INT)
+        result->types.i = -result->types.i;
+      else if (result->value_type == RAM_TYPE_REAL)
+        result->types.d = -result->types.d;
+      return result;
+    case UNARY_ADDRESS_OF: {
+      //gets address, checks if exists, returning null if not
+      int addr = ram_get_addr(memory, element->element_value);
+      if (addr < 0) {
+        printf("**SEMANTIC ERROR: name '%s' is not defined (line %d)\n", element->element_value, line);
+        return NULL;
+      }
+
+      //allocate ram, return the type and address
+      result = malloc(sizeof(struct RAM_VALUE));
+      result->value_type = RAM_TYPE_PTR;
+      result->types.i = addr;
+      return result;
+    }
+    case UNARY_PTR_DEREF: {
+      //reads the pointer, checks if exists (returning null if doesn't)
+      struct RAM_VALUE* ptr = ram_read_cell_by_name(memory, element->element_value);
+      if (ptr == NULL) {
+        printf("**SEMANTIC ERROR: name '%s' is not defined (line %d)\n", element->element_value, line);
+        return NULL;
+      }
+      if (ptr->value_type != RAM_TYPE_PTR) {
+        printf("**SEMANTIC ERROR: invalid type for pointer dereference (line %d)\n", line);
+        ram_free_value(ptr);
+        return NULL;
+      }
+
+      //gets the address of the pointer and frees memory (checks if exists)
+      int addr = ptr->types.i;
+      ram_free_value(ptr);
+      if (addr < 0 || addr >= ram_size(memory)) {
+        printf("**SEMANTIC ERROR: invalid address for pointer dereference (line %d)\n", line);
+        return NULL;
+      }
+
+      //reads the address of the pointer in memory, returns the associated ram
+      result = ram_read_cell_by_addr(memory, addr);
+      if (result == NULL) {
+        printf("**SEMANTIC ERROR: invalid address for pointer dereference (line %d)\n", line);
+      }
+      return result;
+    }
+  }
+  return result;
+}
+
+static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struct RAM_VALUE* right, int line) {
+
+}
+
+//returns either just the left (if alone)
+static struct RAM_VALUE* execute_expr(struct EXPR* expr, struct RAM* memory, int line)
+{
+  struct RAM_VALUE* left = execute_unary_expr(expr->lhs, memory, line);
+  if (left == NULL)
+    return NULL;
+
+  if (!expr->isBinaryExpr)
+    return left;
+
+  struct RAM_VALUE* right = execute_unary_expr(expr->rhs, memory, line);
+  if (right == NULL) {
+    ram_free_value(left);
+    return NULL;
+  }
+
+  // TODO: switch on expr->operator_type, combine left and right into a new
+  // RAM_VALUE, free left and right, and return the new one.
+  ram_free_value(right);
+  return left;  // placeholder until operators are implemented
+}
+
+//If null, kill the file early; otherwise keep running until end of python script
 static bool execute_assignment_stmt(struct STMT* cur, struct RAM* memory)
 {
   assert(cur != NULL);
@@ -36,86 +178,21 @@ static bool execute_assignment_stmt(struct STMT* cur, struct RAM* memory)
   //
   char* var_name = cur->types.assignment->var_name;
 
-  //
-  // now work through RHS of assignment to 
-  // obtain the literal value:
-  //
+  //walk through rhs
   struct VALUE* rhs = cur->types.assignment->rhs;
-
   assert(rhs != NULL);
   assert(rhs->value_type == VALUE_EXPR);
 
-  struct EXPR* expr = rhs->types.expr;
+  struct RAM_VALUE* value = execute_expr(rhs->types.expr, memory, cur->line);
+  if (value == NULL)
+    return false;
 
-  assert(expr != NULL);
-  assert(!expr->isBinaryExpr);
-
-  struct UNARY_EXPR* unary = expr->lhs;
-
-  assert(unary != NULL);
-  assert(unary->expr_type == UNARY_ELEMENT);
-
-  struct ELEMENT* element = unary->element;
-
-  assert(element != NULL);
-  
-  
-  char* element_value = element->element_value;
-
-  //
-  // perform the assignment by writing the literal
-  // value defined by element_value to memory with
-  // the variable name defined by var_name:
-  //
-  assert(var_name != NULL);
-  assert(element_value != NULL);
-
-  //
-  // TODO:
-  //
-  /*
-    We need to add pointers for this sections, which will tie back to unary expressions
-  */
-  if(element->element_type == ELEMENT_IDENTIFIER) {
-    struct RAM_VALUE* set_value = ram_read_cell_by_name(memory, element->element_value);
-    if(set_value == NULL) {
-      printf("**SEMANTIC ERROR: name '%s' is not defined (line %d)\n", element->element_value, cur->line);
-      return false;
-    }
-    else {
-      ram_write_cell_by_name(memory, *set_value, var_name);
-      ram_free_value(set_value);
-    }
-  } else {
-    struct RAM_VALUE this_value;
-    if((element->element_type == ELEMENT_INT_LITERAL)) {
-      this_value.types.i = atoi(element_value);
-      this_value.value_type = RAM_TYPE_INT;
-    }
-    else if (element->element_type == ELEMENT_FALSE) {
-      this_value.types.i = 0;
-      this_value.value_type = RAM_TYPE_BOOLEAN;
-    }
-    else if (element->element_type == ELEMENT_TRUE) {
-      this_value.types.i = 1;
-      this_value.value_type = RAM_TYPE_BOOLEAN;
-    }
-    else if (element->element_type == ELEMENT_REAL_LITERAL) {
-      this_value.types.d = atof(element_value);
-      this_value.value_type = RAM_TYPE_REAL;
-    }
-    else if(element->element_type == ELEMENT_STR_LITERAL) {
-      this_value.types.s = element_value;
-      this_value.value_type = RAM_TYPE_STR;
-    }
-    else {
-      this_value.value_type = RAM_TYPE_NONE;
-    }
-    ram_write_cell_by_name(memory, this_value, var_name);
-  }
+  ram_write_cell_by_name(memory, *value, var_name);
+  ram_free_value(value);
   return true;
 }
 
+//prints based on the what's in the ram
 static bool execute_print_function(struct STMT* cur, struct RAM* memory) {
   assert(cur != NULL);
   assert(memory != NULL);
@@ -236,7 +313,7 @@ void execute(struct STMT* program, struct RAM* memory)
         }
       }
       else {
-        printf( "**SEMANTIC ERROR: unknown function (line %i)\n", cur->line);
+        printf( "**SEMANTIC ERROR: unknown function (line %d)\n", cur->line);
         return;
       }
     }
