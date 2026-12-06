@@ -73,7 +73,7 @@ static struct RAM_VALUE* execute_element(struct ELEMENT* element, struct RAM* me
 }
 
 /*
-chooses which unary it is, writing in memory if not address/pointer (&/*) or giving the 
+chooses which unary it is, writing in memory if not address/pointer (& or*) or giving the 
 proper ram address and pointer_type if otherwise
 */
 static struct RAM_VALUE* execute_unary_expr(struct UNARY_EXPR* expr, struct RAM* memory, int line)
@@ -140,85 +140,8 @@ static struct RAM_VALUE* execute_unary_expr(struct UNARY_EXPR* expr, struct RAM*
   return result;
 }
 
-static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struct RAM_VALUE* right, int line) 
-{
-  int left_type = left->value_type;
-  int right_type = right->value_type;
-  switch(op) {
-    case OPERATOR_PLUS:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
-      else if((right_type == RAM_TYPE_BOOLEAN) && (left_type == RAM_TYPE_BOOLEAN))
-        return NULL;
-
-      break;
-    case OPERATOR_MINUS:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
-      
-      break;
-    case OPERATOR_ASTERISK:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
-      
-      break;
-    case OPERATOR_POWER:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
-      
-      break;
-    case OPERATOR_MOD:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
-      
-      break;
-    case OPERATOR_DIV:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
-      
-      break;
-    case OPERATOR_EQUAL:
-      
-      break;
-    case OPERATOR_NOT_EQUAL:
-      
-      break;
-    case OPERATOR_LT:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
-      
-      break;
-    case OPERATOR_LTE:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
-      
-      break;
-    case OPERATOR_GT:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
-      
-      break;
-    case OPERATOR_GTE:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
-      
-      break;
-    case OPERATOR_IS:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
-      
-      break;
-    case OPERATOR_IN:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
-      
-      break;
-    case OPERATOR_NO_OP:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
-      
-      break;
-  }
+static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struct RAM_VALUE* right, int line) {
+  return NULL;
 }
 
 //returns either just the left (if alone)
@@ -247,6 +170,7 @@ static struct RAM_VALUE* execute_expr(struct EXPR* expr, struct RAM* memory, int
 //If null, kill the file early; otherwise keep running until end of python script
 static bool execute_assignment_stmt(struct STMT* cur, struct RAM* memory)
 {
+
   assert(cur != NULL);
   assert(memory != NULL);
   assert(cur->stmt_type == STMT_ASSIGNMENT);
@@ -268,6 +192,60 @@ static bool execute_assignment_stmt(struct STMT* cur, struct RAM* memory)
   ram_write_cell_by_name(memory, *value, var_name);
   ram_free_value(value);
   return true;
+}
+
+static int execute_while_stmt(struct STMT* cur, struct RAM* memory)
+{
+  struct STMT_WHILE_LOOP* while_loop = cur->types.while_loop;
+
+  //check if condition expression containts a semantic error
+  struct RAM_VALUE* ram_value = execute_expr(while_loop->condition, memory, cur->line);
+  if (ram_value == NULL) {
+    return -1;
+  }
+  
+  //check if type is int or bool
+  if (ram_value->value_type != RAM_TYPE_INT && ram_value->value_type != RAM_TYPE_BOOLEAN) {
+    printf("**SEMANTIC ERROR: invalid condition type (line %d)\n", cur->line); 
+    ram_free_value(ram_value);
+    return -1;
+  }
+  
+  if (ram_value->types.i) {
+    ram_free_value(ram_value);
+    return 0;
+  }
+  else {
+    ram_free_value(ram_value);
+    return 1;
+  }
+}
+
+static int execute_if_then_else_stmt(struct STMT* cur, struct RAM* memory) 
+{
+  struct STMT_IF_THEN_ELSE* if_then_else = cur->types.if_then_else;
+  
+  //check if condition expression containts a semantic error
+  struct RAM_VALUE* ram_value = execute_expr(if_then_else->condition, memory, cur->line);
+  if (ram_value == NULL) {
+    return -1;
+  }
+
+  //check if type is int or bool
+  if (ram_value->value_type != RAM_TYPE_INT && ram_value->value_type != RAM_TYPE_BOOLEAN) {
+    printf("**SEMANTIC ERROR: invalid condition type (line %d)\n", cur->line); 
+    ram_free_value(ram_value);
+    return -1;
+  }
+
+  if (ram_value->types.i) {
+    ram_free_value(ram_value);
+    return 0;
+  }
+  else {
+    ram_free_value(ram_value);
+    return 1;
+  }
 }
 
 //prints based on the what's in the ram
@@ -382,7 +360,7 @@ void execute(struct STMT* program, struct RAM* memory)
       cur = cur->types.pass->next_stmt;
     }
     else if (cur->stmt_type == STMT_FUNCTION_CALL) {
-      if(strcmp(cur->types.function_call->function_name, "print")) {
+      if(strcmp(cur->types.function_call->function_name, "print") == 0) {
         result = execute_print_function(cur, memory);
         if(result)
           cur = cur->types.function_call->next_stmt;
@@ -396,9 +374,31 @@ void execute(struct STMT* program, struct RAM* memory)
       }
     }
     else if (cur->stmt_type == STMT_IF_THEN_ELSE) {
+      int status = execute_if_then_else_stmt(cur, memory);
+      switch (status) {
+        case -1: //error, stop executing
+          return;
+        case 0: //condition true, go true path
+          cur = cur->types.if_then_else->true_path;
+          break;
+        case 1: //condition false, go false path
+          cur = cur->types.if_then_else->false_path;
+          break;
+      }
 
     }
     else if (cur->stmt_type == STMT_WHILE_LOOP) {
+      int status = execute_while_stmt(cur, memory);
+      switch (status) {
+        case -1: //error, stop executing
+          return;
+        case 0: //condition true, go to loop body
+          cur = cur->types.while_loop->loop_body;
+          break;
+        case 1: //condition false, go to stmt after while loop
+          cur = cur->types.while_loop->next_stmt;
+          break;
+      }
 
     }
   }
