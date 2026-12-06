@@ -140,8 +140,85 @@ static struct RAM_VALUE* execute_unary_expr(struct UNARY_EXPR* expr, struct RAM*
   return result;
 }
 
-static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struct RAM_VALUE* right, int line) {
-  return NULL;
+static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struct RAM_VALUE* right, int line) 
+{
+  int left_type = left->value_type;
+  int right_type = right->value_type;
+  switch(op) {
+    case OPERATOR_PLUS:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      else if((right_type == RAM_TYPE_BOOLEAN) && (left_type == RAM_TYPE_BOOLEAN))
+        return NULL;
+
+      break;
+    case OPERATOR_MINUS:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      
+      break;
+    case OPERATOR_ASTERISK:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      
+      break;
+    case OPERATOR_POWER:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      
+      break;
+    case OPERATOR_MOD:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      
+      break;
+    case OPERATOR_DIV:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      
+      break;
+    case OPERATOR_EQUAL:
+      
+      break;
+    case OPERATOR_NOT_EQUAL:
+      
+      break;
+    case OPERATOR_LT:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      
+      break;
+    case OPERATOR_LTE:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      
+      break;
+    case OPERATOR_GT:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      
+      break;
+    case OPERATOR_GTE:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      
+      break;
+    case OPERATOR_IS:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      
+      break;
+    case OPERATOR_IN:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      
+      break;
+    case OPERATOR_NO_OP:
+      if(right_type == RAM_TYPE_NONE)
+        return NULL;
+      
+      break;
+  }
 }
 
 //returns either just the left (if alone)
