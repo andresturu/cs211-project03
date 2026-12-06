@@ -73,7 +73,7 @@ static struct RAM_VALUE* execute_element(struct ELEMENT* element, struct RAM* me
 }
 
 /*
-chooses which unary it is, writing in memory if not address/pointer (&/*) or giving the 
+chooses which unary it is, writing in memory if not address/pointer (& or*) or giving the 
 proper ram address and pointer_type if otherwise
 */
 static struct RAM_VALUE* execute_unary_expr(struct UNARY_EXPR* expr, struct RAM* memory, int line)
@@ -141,7 +141,7 @@ static struct RAM_VALUE* execute_unary_expr(struct UNARY_EXPR* expr, struct RAM*
 }
 
 static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struct RAM_VALUE* right, int line) {
-
+  return NULL;
 }
 
 //returns either just the left (if alone)
@@ -193,7 +193,7 @@ static bool execute_assignment_stmt(struct STMT* cur, struct RAM* memory)
   return true;
 }
 
-int execute_while_stmt(struct STMT* cur, struct RAM* memory)
+static int execute_while_stmt(struct STMT* cur, struct RAM* memory)
 {
   struct STMT_WHILE_LOOP* while_loop = cur->types.while_loop;
 
@@ -220,7 +220,7 @@ int execute_while_stmt(struct STMT* cur, struct RAM* memory)
   }
 }
 
-int execute_if_then_else_stmt(struct STMT* cur, struct RAM* memory) 
+static int execute_if_then_else_stmt(struct STMT* cur, struct RAM* memory) 
 {
   struct STMT_IF_THEN_ELSE* if_then_else = cur->types.if_then_else;
   
