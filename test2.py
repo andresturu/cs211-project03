@@ -1,55 +1,36 @@
-print('starting')
+print('starting yet another test')
 print()
-random = 1298
 
-#
-# assignment stmts with literals:
-#
-i = 123
-r = 456.789
-s = "this is a string"
-b1 = True
-b2 = False
-n = None
+x = 456
+y = 0.123456789
+z = 123.005
+print(x)
+print(y)
+print(z)
 
-#
-# now assignments of form var = other_var:
-#
-a = i
-b = r
-c = s
-d = b1
-e = b2
-f = n
+mytrue = True
+myfalse = False
+a_string_var = "yet another string"
+apple = 9102
 
-#
-# let's print some literal values:
-#
-print(000123)
-print(0003.141549)
-print(True)
-print(False)
-print(None)
-#
-# now print some variables:
-#
-print()
-print(i)
-print(r)
-print(s)
-print(b1)
-print(b2)
-print(n)
-print()
-print(a)
-print(b)
-print(c)
-print(d)
-print(e)
-print(f)
+print(apple)
+print(a_string_var)
+print(mytrue)
+print(myfalse)
 
-#
-# done
-#
+x = 43.56
+y = 87
+z = "overwriting with a string"
+apple = 1.23498
+myfalse = True
+print(x)
+print(y)
+print(z)
+print(myfalse)
+print(apple)
+
+x = False
+print(x)
+
 print()
 print('done')

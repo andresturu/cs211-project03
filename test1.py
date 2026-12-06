@@ -1,20 +1,16 @@
-# 
-# just assignment statements:
-#
-i = 123
-r = 456.789
-s = "this is a string"
-pass
-b = True
-l = 310
-s = "another string"
-pass
-print()
-print(1)
-print(i)
-print(r)
-print(s)
-print(b)
+print('starting')
 
-print(poor)
-a = c
+x = 456
+y = 0.123456789
+z = 123.005
+mytrue = True
+myfalse = False
+a_string_var = "yet another string"
+apple = 9102
+pass
+x = 43.56
+y = 87
+z = "overwriting with a string"
+apple = 1.23498
+
+print('done')

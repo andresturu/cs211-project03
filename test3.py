@@ -1,19 +1,13 @@
 print('starting')
-print()
-random = 3824
+pass
 
-#
-# semantic error:
-#
-w = 1234
-x = 4567
-y = w
-z = x
+x = 456
+y = 0.123456789
+z = 123.005
+mytrue = True
+myfalse = False
+a_string_var = "yet another string"
+apple = 9102
 
-print(w)
-print(x)
-print(yy)  # semantic error: yy not defined
-print(z)
-
-print()
+pass
 print('done')
