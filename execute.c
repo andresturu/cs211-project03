@@ -141,42 +141,12 @@ static struct RAM_VALUE* execute_unary_expr(struct UNARY_EXPR* expr, struct RAM*
   return result;
 }
 
-static bool valid_operand(int op, int left_type, int right_type) {
-  if(op == OPERATOR_EQUAL || op == OPERATOR_NOT_EQUAL)
-    return true;
-  
-  if(right_type == RAM_TYPE_NONE)
-    return false;
-  if(left_type == RAM_TYPE_BOOLEAN && right_type == RAM_TYPE_BOOLEAN)
-    return false;
-  if(op == OPERATOR_NO_OP)
-    return false;
-
-  bool ptr_int_banned = (op == OPERATOR_MINUS || op == OPERATOR_ASTERISK ||
-                         op == OPERATOR_POWER || op == OPERATOR_MOD ||
-                         op == OPERATOR_DIV || op == OPERATOR_LT || 
-                         op == OPERATOR_LTE || op == OPERATOR_GT || op == OPERATOR_GTE);
-  if(ptr_int_banned && (left_type == RAM_TYPE_PTR) && (right_type == RAM_TYPE_INT))
-    return false;
-
-  bool str_str_banned = (op == OPERATOR_MINUS || op == OPERATOR_ASTERISK ||
-                         op == OPERATOR_POWER || op == OPERATOR_MOD ||op == OPERATOR_DIV);
-  if(str_str_banned && (left_type == RAM_TYPE_STR) && (right_type == RAM_TYPE_STR))
-    return false;
-
-  return true;
-}
-
 static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struct RAM_VALUE* right, int line) 
 {
   struct RAM_VALUE* final_RAM = malloc(sizeof(struct RAM_VALUE));
   int left_type = left->value_type;
   int right_type = right->value_type;
-
-  if(!valid_operand(op, left_type, right_type)) {
-    printf("**SEMANTIC ERROR: invalid operator types (line %d)\n", line);
-    return NULL;
-  }
+  bool invalid_op = true;
 
   switch(op) {
     case OPERATOR_PLUS:
@@ -197,21 +167,19 @@ static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struc
         final_RAM->value_type = RAM_TYPE_REAL;
       }
       else if(left_type == RAM_TYPE_STR && right_type == RAM_TYPE_STR) {
-        size_t newsize = strlen(left->types.s) + strlen(right->types.s) + 1;
-        char* temp = realloc(final_RAM->types.s, newsize);
-        if(temp == NULL) {
-          free(temp);
-          return NULL;
-        }
-        final_RAM->types.s = temp;
-        
-        final_RAM->types.s = strcat(left->types.s, right->types.s);
+        char* s = malloc(strlen(left->types.s) + strlen(right->types.s) + 1);
+
+        strcpy(s, left->types.s);
+        strcat(s, right->types.s);
+
+        final_RAM->types.s = s;
         final_RAM->value_type = RAM_TYPE_STR;
       }
       else if(left_type == RAM_TYPE_PTR && right_type == RAM_TYPE_INT) {
         final_RAM->types.i = left->types.i + right->types.i;
         final_RAM->value_type = RAM_TYPE_PTR;
       }
+      invalid_op = false;
       break;
     
     //minus
@@ -232,6 +200,7 @@ static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struc
         final_RAM->types.d = left->types.d - right->types.d;
         final_RAM->value_type = RAM_TYPE_REAL;
       }
+      invalid_op = false;
       break;
 
     //multiplication
@@ -252,6 +221,7 @@ static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struc
         final_RAM->types.d = left->types.d * right->types.d;
         final_RAM->value_type = RAM_TYPE_REAL;
       }
+      invalid_op = false;
       break;
 
     //power
@@ -272,6 +242,7 @@ static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struc
         final_RAM->types.d = pow(left->types.d, right->types.d);
         final_RAM->value_type = RAM_TYPE_REAL;
       }
+      invalid_op = false;
       break;
 
     //Division
@@ -308,6 +279,7 @@ static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struc
         final_RAM->types.d = left->types.d / right->types.d;
         final_RAM->value_type = RAM_TYPE_REAL;
       }
+      invalid_op = false;
       break;
 
     //Modulus
@@ -317,7 +289,7 @@ static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struc
           printf("**SEMANTIC ERROR: modulus by 0 (line %d)\n", line);
           return NULL;
         }
-        final_RAM->types.i = fmod(left->types.i, right->types.i);
+        final_RAM->types.i = left->types.i % right->types.i;
         final_RAM->value_type = RAM_TYPE_INT;
       }
       else if(left_type == RAM_TYPE_INT && right_type == RAM_TYPE_REAL) {
@@ -344,10 +316,12 @@ static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struc
         final_RAM->types.d = fmod(left->types.d, right->types.d);
         final_RAM->value_type = RAM_TYPE_REAL;
       }
+      invalid_op = false;
       break;
 
     //Equals
     case OPERATOR_EQUAL:
+      final_RAM->types.i = 0;
       if((left_type == RAM_TYPE_INT && right_type == RAM_TYPE_INT) ||
           (left_type == RAM_TYPE_PTR && right_type == RAM_TYPE_INT) ||
           (left_type == RAM_TYPE_BOOLEAN && right_type == RAM_TYPE_BOOLEAN))
@@ -359,17 +333,19 @@ static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struc
       else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_REAL) 
         final_RAM->types.i = left->types.d == right->types.d;
       else if(left_type == RAM_TYPE_STR && right_type == RAM_TYPE_STR) 
-        final_RAM->types.i = left->types.s == right->types.s;
+        final_RAM->types.i = strcmp(left->types.s, right->types.s) == 0;
       if(left_type == RAM_TYPE_NONE && right_type == RAM_TYPE_NONE)
         final_RAM->types.i = 1;
       else if(right_type == RAM_TYPE_NONE)
         final_RAM->types.i = 0;
       
       final_RAM->value_type = RAM_TYPE_BOOLEAN;
+      invalid_op = false;
       break;
 
     //Not Equals
     case OPERATOR_NOT_EQUAL:
+      final_RAM->types.i = 1;
        if((left_type == RAM_TYPE_INT && right_type == RAM_TYPE_INT) ||
           (left_type == RAM_TYPE_PTR && right_type == RAM_TYPE_INT) ||
           (left_type == RAM_TYPE_BOOLEAN && right_type == RAM_TYPE_BOOLEAN))
@@ -381,13 +357,14 @@ static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struc
       else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_REAL) 
         final_RAM->types.i = left->types.d != right->types.d;
       else if(left_type == RAM_TYPE_STR && right_type == RAM_TYPE_STR) 
-        final_RAM->types.i = left->types.s != right->types.s;
+        final_RAM->types.i = strcmp(left->types.s, right->types.s) != 0;
       if(left_type == RAM_TYPE_NONE && right_type == RAM_TYPE_NONE)
         final_RAM->types.i = 0;
       else if(right_type == RAM_TYPE_NONE)
         final_RAM->types.i = 1;
       
       final_RAM->value_type = RAM_TYPE_BOOLEAN;
+      invalid_op = false;
       break;
 
     //Less than
@@ -401,9 +378,10 @@ static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struc
       else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_REAL) 
         final_RAM->types.i = left->types.d < right->types.d;
       else if(left_type == RAM_TYPE_STR && right_type == RAM_TYPE_STR) 
-        final_RAM->types.i = left->types.s < right->types.s;
+        final_RAM->types.i = strcmp(left->types.s, right->types.s) < 0;
       
       final_RAM->value_type = RAM_TYPE_BOOLEAN;
+      invalid_op = false;
       break;
 
     //Less than Equal
@@ -417,9 +395,10 @@ static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struc
       else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_REAL) 
         final_RAM->types.i = left->types.d <= right->types.d;
       else if(left_type == RAM_TYPE_STR && right_type == RAM_TYPE_STR) 
-        final_RAM->types.i = left->types.s <= right->types.s;
+        final_RAM->types.i = strcmp(left->types.s, right->types.s) <= 0;
       
       final_RAM->value_type = RAM_TYPE_BOOLEAN;
+      invalid_op = false;
       break;
 
     //Greater than
@@ -433,9 +412,10 @@ static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struc
       else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_REAL) 
         final_RAM->types.i = left->types.d > right->types.d;
       else if(left_type == RAM_TYPE_STR && right_type == RAM_TYPE_STR) 
-        final_RAM->types.i = left->types.s > right->types.s;
+        final_RAM->types.i = strcmp(left->types.s, right->types.s) > 0;
       
       final_RAM->value_type = RAM_TYPE_BOOLEAN;
+      invalid_op = false;
       break;
 
     //Greater than Equal
@@ -449,10 +429,16 @@ static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struc
       else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_REAL) 
         final_RAM->types.i = left->types.d >= right->types.d;
       else if(left_type == RAM_TYPE_STR && right_type == RAM_TYPE_STR) 
-        final_RAM->types.i = left->types.s >= right->types.s;
+        final_RAM->types.i = strcmp(left->types.s, right->types.s) >= 0;
       
       final_RAM->value_type = RAM_TYPE_BOOLEAN;
+      invalid_op = false;
       break;
+  }
+
+  if(invalid_op) {
+    printf("**SEMANTIC ERROR: invalid operator types (line %d)\n", line);
+    return NULL;
   }
   return final_RAM;
 }
@@ -473,17 +459,14 @@ static struct RAM_VALUE* execute_expr(struct EXPR* expr, struct RAM* memory, int
     return NULL;
   }
 
-  // TODO: switch on expr->operator_type, combine left and right into a new
-  // RAM_VALUE, free left and right, and return the new one.
   struct RAM_VALUE* final_expression = execute_binary_op(expr->operator_type, left, right, line);
   ram_free_value(right);
-  return final_expression;  // placeholder until operators are implemented
+  return final_expression;
 }
 
 //If null, kill the file early; otherwise keep running until end of python script
 static bool execute_assignment_stmt(struct STMT* cur, struct RAM* memory)
 {
-
   assert(cur != NULL);
   assert(memory != NULL);
   assert(cur->stmt_type == STMT_ASSIGNMENT);
