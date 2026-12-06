@@ -255,6 +255,9 @@ static bool values_equal(struct RAM_VALUE* l, struct RAM_VALUE* r) {
   return false;
 }
 
+//STUFF HERE DOESN"T WORK
+//!!!!!!!!!!!!!!!!!!!
+//!!!!!!!!!!!!!!!!!!!!
 //executes the binary operation and stores the result inside a ram_value, returning
 static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struct RAM_VALUE* right, int line) {
   int lt = left->value_type, rt = right->value_type;
@@ -458,7 +461,9 @@ static bool execute_assignment_stmt(struct STMT* cur, struct RAM* memory)
   return false;
 }
 
-
+//STUFF HERE DOESN"T WORK
+//!!!!!!!!!!!!!!!!!!!
+//!!!!!!!!!!!!!!!!!!!!
 static int execute_while_stmt(struct STMT* cur, struct RAM* memory)
 {
   struct STMT_WHILE_LOOP* while_loop = cur->types.while_loop;
@@ -486,7 +491,9 @@ static int execute_while_stmt(struct STMT* cur, struct RAM* memory)
   }
 }
 
-
+//STUFF HERE DOESN"T WORK
+//!!!!!!!!!!!!!!!!!!!
+//!!!!!!!!!!!!!!!!!!!!
 static int execute_if_then_else_stmt(struct STMT* cur, struct RAM* memory) 
 {
   struct STMT_IF_THEN_ELSE* if_then_else = cur->types.if_then_else;
