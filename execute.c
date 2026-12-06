@@ -17,6 +17,7 @@
 #include <stdbool.h>  // true, false
 #include <string.h>
 #include <assert.h>
+#include <math.h>
 
 #include "programgraph.h"
 #include "ram.h"
@@ -140,85 +141,320 @@ static struct RAM_VALUE* execute_unary_expr(struct UNARY_EXPR* expr, struct RAM*
   return result;
 }
 
+static bool valid_operand(int op, int left_type, int right_type) {
+  if(op == OPERATOR_EQUAL || op == OPERATOR_NOT_EQUAL)
+    return true;
+  
+  if(right_type == RAM_TYPE_NONE)
+    return false;
+  if(left_type == RAM_TYPE_BOOLEAN && right_type == RAM_TYPE_BOOLEAN)
+    return false;
+  if(op == OPERATOR_NO_OP)
+    return false;
+
+  bool ptr_int_banned = (op == OPERATOR_MINUS || op == OPERATOR_ASTERISK ||
+                         op == OPERATOR_POWER || op == OPERATOR_MOD ||
+                         op == OPERATOR_DIV || op == OPERATOR_LT || 
+                         op == OPERATOR_LTE || op == OPERATOR_GT || op == OPERATOR_GTE);
+  if(ptr_int_banned && (left_type == RAM_TYPE_PTR) && (right_type == RAM_TYPE_INT))
+    return false;
+
+  bool str_str_banned = (op == OPERATOR_MINUS || op == OPERATOR_ASTERISK ||
+                         op == OPERATOR_POWER || op == OPERATOR_MOD ||op == OPERATOR_DIV);
+  if(str_str_banned && (left_type == RAM_TYPE_STR) && (right_type == RAM_TYPE_STR))
+    return false;
+
+  return true;
+}
+
 static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struct RAM_VALUE* right, int line) 
 {
+  struct RAM_VALUE* final_RAM = malloc(sizeof(struct RAM_VALUE));
   int left_type = left->value_type;
   int right_type = right->value_type;
+
+  if(!valid_operand(op, left_type, right_type)) {
+    printf("**SEMANTIC ERROR: invalid operator types (line %d)\n", line);
+    return NULL;
+  }
+
   switch(op) {
     case OPERATOR_PLUS:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
-      else if((right_type == RAM_TYPE_BOOLEAN) && (left_type == RAM_TYPE_BOOLEAN))
-        return NULL;
-
+      if(left_type == RAM_TYPE_INT && right_type == RAM_TYPE_INT) {
+        final_RAM->types.i = left->types.i + right->types.i;
+        final_RAM->value_type = RAM_TYPE_INT;
+      }
+      else if(left_type == RAM_TYPE_INT && right_type == RAM_TYPE_REAL) {
+        final_RAM->types.d = left->types.i + right->types.d;
+        final_RAM->value_type = RAM_TYPE_REAL;
+      }
+      else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_INT) {
+        final_RAM->types.d = left->types.d + right->types.i;
+        final_RAM->value_type = RAM_TYPE_REAL;
+      }
+      else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_REAL) {
+        final_RAM->types.d = left->types.d + right->types.d;
+        final_RAM->value_type = RAM_TYPE_REAL;
+      }
+      else if(left_type == RAM_TYPE_STR && right_type == RAM_TYPE_STR) {
+        size_t newsize = strlen(left->types.s) + strlen(right->types.s) + 1;
+        char* temp = realloc(final_RAM->types.s, newsize);
+        if(temp == NULL) {
+          free(temp);
+          return NULL;
+        }
+        final_RAM->types.s = temp;
+        
+        final_RAM->types.s = strcat(left->types.s, right->types.s);
+        final_RAM->value_type = RAM_TYPE_STR;
+      }
+      else if(left_type == RAM_TYPE_PTR && right_type == RAM_TYPE_INT) {
+        final_RAM->types.i = left->types.i + right->types.i;
+        final_RAM->value_type = RAM_TYPE_PTR;
+      }
       break;
+    
+    //minus
     case OPERATOR_MINUS:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
-      
+       if(left_type == RAM_TYPE_INT && right_type == RAM_TYPE_INT) {
+        final_RAM->types.i = left->types.i - right->types.i;
+        final_RAM->value_type = RAM_TYPE_INT;
+      }
+      else if(left_type == RAM_TYPE_INT && right_type == RAM_TYPE_REAL) {
+        final_RAM->types.d = left->types.i - right->types.d;
+        final_RAM->value_type = RAM_TYPE_REAL;
+      }
+      else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_INT) {
+        final_RAM->types.d = left->types.d - right->types.i;
+        final_RAM->value_type = RAM_TYPE_REAL;
+      }
+      else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_REAL) {
+        final_RAM->types.d = left->types.d - right->types.d;
+        final_RAM->value_type = RAM_TYPE_REAL;
+      }
       break;
+
+    //multiplication
     case OPERATOR_ASTERISK:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
-      
+       if(left_type == RAM_TYPE_INT && right_type == RAM_TYPE_INT) {
+        final_RAM->types.i = left->types.i * right->types.i;
+        final_RAM->value_type = RAM_TYPE_INT;
+      }
+      else if(left_type == RAM_TYPE_INT && right_type == RAM_TYPE_REAL) {
+        final_RAM->types.d = left->types.i * right->types.d;
+        final_RAM->value_type = RAM_TYPE_REAL;
+      }
+      else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_INT) {
+        final_RAM->types.d = left->types.d * right->types.i;
+        final_RAM->value_type = RAM_TYPE_REAL;
+      }
+      else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_REAL) {
+        final_RAM->types.d = left->types.d * right->types.d;
+        final_RAM->value_type = RAM_TYPE_REAL;
+      }
       break;
+
+    //power
     case OPERATOR_POWER:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
-      
+       if(left_type == RAM_TYPE_INT && right_type == RAM_TYPE_INT) {
+        final_RAM->types.i = pow(left->types.i, right->types.i);
+        final_RAM->value_type = RAM_TYPE_INT;
+      }
+      else if(left_type == RAM_TYPE_INT && right_type == RAM_TYPE_REAL) {
+        final_RAM->types.d = pow(left->types.i, right->types.d);
+        final_RAM->value_type = RAM_TYPE_REAL;
+      }
+      else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_INT) {
+        final_RAM->types.d = pow(left->types.d, right->types.i);
+        final_RAM->value_type = RAM_TYPE_REAL;
+      }
+      else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_REAL) {
+        final_RAM->types.d = pow(left->types.d, right->types.d);
+        final_RAM->value_type = RAM_TYPE_REAL;
+      }
       break;
-    case OPERATOR_MOD:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
-      
-      break;
+
+    //Division
     case OPERATOR_DIV:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
-      
+       if(left_type == RAM_TYPE_INT && right_type == RAM_TYPE_INT) {
+        if(right->types.i == 0) {
+          printf("**SEMANTIC ERROR: division by 0 (line %d)\n", line);
+          return NULL;
+        }
+        final_RAM->types.i = left->types.i / right->types.i;
+        final_RAM->value_type = RAM_TYPE_INT;
+      }
+      else if(left_type == RAM_TYPE_INT && right_type == RAM_TYPE_REAL) {
+        if(right->types.d == 0.0) {
+          printf("**SEMANTIC ERROR: division by 0 (line %d)\n", line);
+          return NULL;
+        }
+        final_RAM->types.d = left->types.i / right->types.d;
+        final_RAM->value_type = RAM_TYPE_REAL;
+      }
+      else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_INT) {
+        if(right->types.i == 0) {
+          printf("**SEMANTIC ERROR: division by 0 (line %d)\n", line);
+          return NULL;
+        }
+        final_RAM->types.d = left->types.d / right->types.i;
+        final_RAM->value_type = RAM_TYPE_REAL;
+      }
+      else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_REAL) {
+        if(right->types.d == 0.0) {
+          printf("**SEMANTIC ERROR: division by 0 (line %d)\n", line);
+          return NULL;
+        }
+        final_RAM->types.d = left->types.d / right->types.d;
+        final_RAM->value_type = RAM_TYPE_REAL;
+      }
       break;
+
+    //Modulus
+    case OPERATOR_MOD:
+       if(left_type == RAM_TYPE_INT && right_type == RAM_TYPE_INT) {
+        if(right->types.i == 0) {
+          printf("**SEMANTIC ERROR: modulus by 0 (line %d)\n", line);
+          return NULL;
+        }
+        final_RAM->types.i = fmod(left->types.i, right->types.i);
+        final_RAM->value_type = RAM_TYPE_INT;
+      }
+      else if(left_type == RAM_TYPE_INT && right_type == RAM_TYPE_REAL) {
+        if(right->types.d == 0.0) {
+          printf("**SEMANTIC ERROR: modulus by 0 (line %d)\n", line);
+          return NULL;
+        }
+        final_RAM->types.d = fmod(left->types.i, right->types.d);
+        final_RAM->value_type = RAM_TYPE_REAL;
+      }
+      else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_INT) {
+        if(right->types.i == 0.0) {
+          printf("**SEMANTIC ERROR: modulus by 0 (line %d)\n", line);
+          return NULL;
+        }
+        final_RAM->types.d = fmod(left->types.d, right->types.i);
+        final_RAM->value_type = RAM_TYPE_REAL;
+      }
+      else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_REAL) {
+        if(right->types.d == 0.0) {
+          printf("**SEMANTIC ERROR: modulus by 0 (line %d)\n", line);
+          return NULL;
+        }
+        final_RAM->types.d = fmod(left->types.d, right->types.d);
+        final_RAM->value_type = RAM_TYPE_REAL;
+      }
+      break;
+
+    //Equals
     case OPERATOR_EQUAL:
+      if((left_type == RAM_TYPE_INT && right_type == RAM_TYPE_INT) ||
+          (left_type == RAM_TYPE_PTR && right_type == RAM_TYPE_INT) ||
+          (left_type == RAM_TYPE_BOOLEAN && right_type == RAM_TYPE_BOOLEAN))
+        final_RAM->types.i = left->types.i == right->types.i;
+      else if(left_type == RAM_TYPE_INT && right_type == RAM_TYPE_REAL)
+        final_RAM->types.i = left->types.i == right->types.d;
+      else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_INT) 
+        final_RAM->types.i = left->types.d == right->types.i;
+      else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_REAL) 
+        final_RAM->types.i = left->types.d == right->types.d;
+      else if(left_type == RAM_TYPE_STR && right_type == RAM_TYPE_STR) 
+        final_RAM->types.i = left->types.s == right->types.s;
+      if(left_type == RAM_TYPE_NONE && right_type == RAM_TYPE_NONE)
+        final_RAM->types.i = 1;
+      else if(right_type == RAM_TYPE_NONE)
+        final_RAM->types.i = 0;
       
+      final_RAM->value_type = RAM_TYPE_BOOLEAN;
       break;
+
+    //Not Equals
     case OPERATOR_NOT_EQUAL:
+       if((left_type == RAM_TYPE_INT && right_type == RAM_TYPE_INT) ||
+          (left_type == RAM_TYPE_PTR && right_type == RAM_TYPE_INT) ||
+          (left_type == RAM_TYPE_BOOLEAN && right_type == RAM_TYPE_BOOLEAN))
+        final_RAM->types.i = left->types.i != right->types.i;
+      else if(left_type == RAM_TYPE_INT && right_type == RAM_TYPE_REAL)
+        final_RAM->types.i = left->types.i != right->types.d;
+      else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_INT) 
+        final_RAM->types.i = left->types.d != right->types.i;
+      else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_REAL) 
+        final_RAM->types.i = left->types.d != right->types.d;
+      else if(left_type == RAM_TYPE_STR && right_type == RAM_TYPE_STR) 
+        final_RAM->types.i = left->types.s != right->types.s;
+      if(left_type == RAM_TYPE_NONE && right_type == RAM_TYPE_NONE)
+        final_RAM->types.i = 0;
+      else if(right_type == RAM_TYPE_NONE)
+        final_RAM->types.i = 1;
       
+      final_RAM->value_type = RAM_TYPE_BOOLEAN;
       break;
+
+    //Less than
     case OPERATOR_LT:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
+      if((left_type == RAM_TYPE_INT && right_type == RAM_TYPE_INT))
+        final_RAM->types.i = left->types.i < right->types.i;
+      else if(left_type == RAM_TYPE_INT && right_type == RAM_TYPE_REAL)
+        final_RAM->types.i = left->types.i < right->types.d;
+      else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_INT) 
+        final_RAM->types.i = left->types.d < right->types.i;
+      else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_REAL) 
+        final_RAM->types.i = left->types.d < right->types.d;
+      else if(left_type == RAM_TYPE_STR && right_type == RAM_TYPE_STR) 
+        final_RAM->types.i = left->types.s < right->types.s;
       
+      final_RAM->value_type = RAM_TYPE_BOOLEAN;
       break;
+
+    //Less than Equal
     case OPERATOR_LTE:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
+      if((left_type == RAM_TYPE_INT && right_type == RAM_TYPE_INT))
+        final_RAM->types.i = left->types.i <= right->types.i;
+      else if(left_type == RAM_TYPE_INT && right_type == RAM_TYPE_REAL)
+        final_RAM->types.i = left->types.i <= right->types.d;
+      else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_INT) 
+        final_RAM->types.i = left->types.d <= right->types.i;
+      else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_REAL) 
+        final_RAM->types.i = left->types.d <= right->types.d;
+      else if(left_type == RAM_TYPE_STR && right_type == RAM_TYPE_STR) 
+        final_RAM->types.i = left->types.s <= right->types.s;
       
+      final_RAM->value_type = RAM_TYPE_BOOLEAN;
       break;
+
+    //Greater than
     case OPERATOR_GT:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
+      if((left_type == RAM_TYPE_INT && right_type == RAM_TYPE_INT))
+        final_RAM->types.i = left->types.i > right->types.i;
+      else if(left_type == RAM_TYPE_INT && right_type == RAM_TYPE_REAL)
+        final_RAM->types.i = left->types.i > right->types.d;
+      else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_INT) 
+        final_RAM->types.i = left->types.d > right->types.i;
+      else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_REAL) 
+        final_RAM->types.i = left->types.d > right->types.d;
+      else if(left_type == RAM_TYPE_STR && right_type == RAM_TYPE_STR) 
+        final_RAM->types.i = left->types.s > right->types.s;
       
+      final_RAM->value_type = RAM_TYPE_BOOLEAN;
       break;
+
+    //Greater than Equal
     case OPERATOR_GTE:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
+      if((left_type == RAM_TYPE_INT && right_type == RAM_TYPE_INT))
+        final_RAM->types.i = left->types.i >= right->types.i;
+      else if(left_type == RAM_TYPE_INT && right_type == RAM_TYPE_REAL)
+        final_RAM->types.i = left->types.i >= right->types.d;
+      else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_INT) 
+        final_RAM->types.i = left->types.d >= right->types.i;
+      else if(left_type == RAM_TYPE_REAL && right_type == RAM_TYPE_REAL) 
+        final_RAM->types.i = left->types.d >= right->types.d;
+      else if(left_type == RAM_TYPE_STR && right_type == RAM_TYPE_STR) 
+        final_RAM->types.i = left->types.s >= right->types.s;
       
-      break;
-    case OPERATOR_IS:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
-      
-      break;
-    case OPERATOR_IN:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
-      
-      break;
-    case OPERATOR_NO_OP:
-      if(right_type == RAM_TYPE_NONE)
-        return NULL;
-      
+      final_RAM->value_type = RAM_TYPE_BOOLEAN;
       break;
   }
+  return final_RAM;
 }
 
 //returns either just the left (if alone)
