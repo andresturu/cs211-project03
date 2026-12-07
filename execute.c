@@ -260,17 +260,21 @@ static bool values_equal(struct RAM_VALUE* l, struct RAM_VALUE* r) {
 //!!!!!!!!!!!!!!!!!!!!
 //executes the binary operation and stores the result inside a ram_value, returning
 static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struct RAM_VALUE* right, int line) {
+  //checks the value type of both left and right expressions
   int lt = left->value_type, rt = right->value_type;
   bool numeric = is_numeric(lt) && is_numeric(rt);
   bool both_str = (lt == RAM_TYPE_STR && rt == RAM_TYPE_STR);
 
+  //checks if equal operation, running appropriate functions if true
   if (op == OPERATOR_EQUAL || op == OPERATOR_NOT_EQUAL) {
     bool eq = values_equal(left, right);
     return new_bool(op == OPERATOR_EQUAL ? eq : !eq);
   }
+  //checks if it's a arithmetic operation, running that function if true
   if (is_arith_op(op) && numeric)
     return numeric_arith(op, left, right, line);
 
+  //checks if operations is a + and is both strings, appending the strings if true
   if (op == OPERATOR_PLUS && both_str) {
     struct RAM_VALUE* r = new_value(RAM_TYPE_STR);
     r->types.s = malloc(strlen(left->types.s) + strlen(right->types.s) + 1);
@@ -278,14 +282,17 @@ static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struc
     strcat(r->types.s, right->types.s);
     return r;
   }
+  //checks if operation is + and left is pointer and right is int, adding them together
   if (op == OPERATOR_PLUS && lt == RAM_TYPE_PTR && rt == RAM_TYPE_INT) {
     struct RAM_VALUE* r = new_value(RAM_TYPE_PTR);
     r->types.i = left->types.i + right->types.i;
     return r;
   }
+  //checks if relation operation, running that function if true
   if (is_rel_op(op) && (numeric || both_str))
     return relational_op(op, left, right);
 
+  //if nothing above runs, is semantic error
   printf("**SEMANTIC ERROR: invalid operator types (line %d)\n", line);
   return NULL;
 }
@@ -293,19 +300,23 @@ static struct RAM_VALUE* execute_binary_op(int op, struct RAM_VALUE* left, struc
 //returns either just the left (if alone) or the resulting binary expressions
 static struct RAM_VALUE* execute_expr(struct EXPR* expr, struct RAM* memory, int line)
 {
+  //execute unary expression of left
   struct RAM_VALUE* left = execute_unary_expr(expr->lhs, memory, line);
   if (left == NULL)
     return NULL;
 
+  //checks if it's a binary expression, returning just left if false
   if (!expr->isBinaryExpr)
     return left;
 
+  //runs if is binary expression, getting unary of right
   struct RAM_VALUE* right = execute_unary_expr(expr->rhs, memory, line);
   if (right == NULL) {
     ram_free_value(left);
     return NULL;
   }
 
+  //runs binary operation on left and right, return that result
   struct RAM_VALUE* final_expression = execute_binary_op(expr->operator_type, left, right, line);
   ram_free_value(left);
   ram_free_value(right);
@@ -324,9 +335,11 @@ static bool execute_assignment_stmt(struct STMT* cur, struct RAM* memory)
   struct VALUE* rhs = cur->types.assignment->rhs;
   assert(rhs != NULL);
 
+  //initalizations
   bool ptr_ref = false;
   int addr = 0;
 
+  //if the assignment is a pointer dereference, get the pointer address
   if(cur->types.assignment->isPtrDeref) {
     struct RAM_VALUE* ptr = ram_read_cell_by_name(memory, var_name);
     if (ptr == NULL) {
@@ -348,7 +361,9 @@ static bool execute_assignment_stmt(struct STMT* cur, struct RAM* memory)
     ptr_ref = true;
   }
 
+  //checks if value expression or functions
   if(rhs->value_type == VALUE_EXPR) {
+    //execute expression
     struct RAM_VALUE* value = execute_expr(rhs->types.expr, memory, cur->line);
     if(value == NULL)
       return false;
@@ -363,12 +378,13 @@ static bool execute_assignment_stmt(struct STMT* cur, struct RAM* memory)
     return true;
   }
   else if(rhs->value_type == VALUE_FUNCTION_CALL) {
+    //allocates memory for ram_value when running the functions
     struct RAM_VALUE* value = malloc(sizeof(struct RAM_VALUE));
 
     char* func_name = rhs->types.function_call->function_name;
     char* param_value = rhs->types.function_call->parameter->element_value;
-    int param_type = rhs->types.function_call->parameter->element_type;
 
+    //if input, run input function
     if(strcmp(func_name, "input") == 0) {
       //allocates memory and allows the user to write
       char line[256];
@@ -386,7 +402,9 @@ static bool execute_assignment_stmt(struct STMT* cur, struct RAM* memory)
       else 
         ram_write_cell_by_name(memory, *value, var_name);
     }
+    //if int, run int function
     else if(strcmp(func_name, "int") == 0) {
+      //get the ram from param_value
       struct RAM_VALUE* arg = ram_read_cell_by_name(memory, param_value);
       if (arg == NULL) {
         printf("**SEMANTIC ERROR: name '%s' is not defined (line %d)\n", param_value, cur->line);
@@ -394,6 +412,7 @@ static bool execute_assignment_stmt(struct STMT* cur, struct RAM* memory)
         return false;
       }
 
+      //checks if it's all 0s, if true letting the case pass
       char* zero_checker = arg->types.s;
       int inted = atoi(zero_checker);
       bool not_zero = false;
@@ -413,12 +432,15 @@ static bool execute_assignment_stmt(struct STMT* cur, struct RAM* memory)
       value->value_type = RAM_TYPE_INT;
       value->types.i = inted;
 
+      //write the result in memory
       if(ptr_ref) 
         ram_write_cell_by_addr(memory, *value, addr);
       else 
         ram_write_cell_by_name(memory, *value, var_name);
     }
+    //if float, run float function
     else if(strcmp(func_name, "float") == 0) {
+      //get the ram from param_value
       struct RAM_VALUE* arg = ram_read_cell_by_name(memory, param_value);
       if (arg == NULL) {
         printf("**SEMANTIC ERROR: name '%s' is not defined (line %d)\n", param_value, cur->line);
@@ -426,6 +448,7 @@ static bool execute_assignment_stmt(struct STMT* cur, struct RAM* memory)
         return false;
       }
 
+      //checks if it's all 0s, if true letting the case pass
       char* zero_checker = arg->types.s;
       double floated = atof(arg->types.s);
       bool not_zero = false;
@@ -445,6 +468,7 @@ static bool execute_assignment_stmt(struct STMT* cur, struct RAM* memory)
       value->value_type = RAM_TYPE_REAL;
       value->types.d = floated;
 
+      //write the result in memory
       if(ptr_ref) 
         ram_write_cell_by_addr(memory, *value, addr);
       else 
@@ -464,6 +488,7 @@ static bool execute_assignment_stmt(struct STMT* cur, struct RAM* memory)
 //STUFF HERE DOESN"T WORK
 //!!!!!!!!!!!!!!!!!!!
 //!!!!!!!!!!!!!!!!!!!!
+//executes the while statement
 static int execute_while_stmt(struct STMT* cur, struct RAM* memory)
 {
   struct STMT_WHILE_LOOP* while_loop = cur->types.while_loop;
@@ -494,6 +519,7 @@ static int execute_while_stmt(struct STMT* cur, struct RAM* memory)
 //STUFF HERE DOESN"T WORK
 //!!!!!!!!!!!!!!!!!!!
 //!!!!!!!!!!!!!!!!!!!!
+//executes the if/then else statement
 static int execute_if_then_else_stmt(struct STMT* cur, struct RAM* memory) 
 {
   struct STMT_IF_THEN_ELSE* if_then_else = cur->types.if_then_else;
